@@ -12,7 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 23afcdc0a52b6ba47b0f3af108381200, type: 3}
   m_Name: DefaultSimSettings
   m_EditorClassIdentifier: Assembly-CSharp::SimCore.Core.SimSettings
-  physicsStepsPerSecond: 50
-  decisionIntervalSteps: 5
-  maxEpisodeSteps: 1000
-  randomSeed: 12345
+  PhysicsStepsPerSecond: 50
+  DecisionIntervalSteps: 5
+  SimSpeed: 1
+  MaxEpisodeSteps: 1000
+  RandomSeed: 12345

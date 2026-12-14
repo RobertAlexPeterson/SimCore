@@ -8,7 +8,8 @@ namespace SimCore.Core
         Running,
         Paused,
         Completed,
-        Resetting
+        Resetting,
+        Faulted
     }
 }
 

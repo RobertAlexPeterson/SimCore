@@ -17,6 +17,8 @@ namespace SimCore.Core
 
         public bool IsInitialized { get; private set; }
 
+        public bool IsStepping { get; private set; }  // Is physics step currently being processed
+
         public int CurrentStep { get; private set; }
 
         public float PhysicsTimeStep { get; private set; }
@@ -31,6 +33,7 @@ namespace SimCore.Core
 
         public event Action<int> OnPhysicsStep;
         public event Action<int> OnDecisionRequired;
+
 
         public bool Initialize(SimManager manager, SimSettings settings)
         {
@@ -84,7 +87,7 @@ namespace SimCore.Core
 
             IsInitialized = true;
 
-            simManager.RegisterResettable(this);
+            simManager.RegisterResettable(this, SimResetOrder.Clock);
 
             Debug.Log(
                 $"Simulation clock initialized. " +
@@ -100,6 +103,7 @@ namespace SimCore.Core
         private void FixedUpdate()
         {
             if (!IsInitialized ||
+                IsStepping ||
                 simManager == null ||
                 !simManager.isActiveAndEnabled ||
                 simManager.CurrentState != SimState.Running)
@@ -107,12 +111,31 @@ namespace SimCore.Core
                 return;
             }
 
-            AdvanceStep();
+            IsStepping = true;
+
+            try
+            {
+                AdvanceStep();
+            }
+            catch (Exception exception)
+            {
+                simManager.ReportFault(exception);
+            }
+            finally
+            {
+                IsStepping = false;
+            }
+
+            if (simManager.CurrentState == SimState.Running &&
+                CurrentStep >= MaxEpisodeSteps)
+            {
+                simManager.CompleteSim();
+            }
+            
         }
 
         private void AdvanceStep()
         {
-            int episode = simManager.CurrentEpisode;
 
             if (CurrentStep % DecisionIntervalSteps == 0 &&
                 lastDecisionStep != CurrentStep)
@@ -122,32 +145,11 @@ namespace SimCore.Core
                 OnDecisionRequired?.Invoke(CurrentStep);
             }
 
-            // If subscriber changed lifecycle state
-            if (simManager.CurrentState !=
-                SimState.Running ||
-                simManager.CurrentEpisode != episode)
-            {
-                return;
-            }
-
             Physics.Simulate(PhysicsTimeStep);
-
-            if (simManager.CurrentEpisode != episode ||
-                simManager.CurrentState == SimState.Ready)
-            {
-                return;
-            }
 
             CurrentStep++;
 
             OnPhysicsStep?.Invoke(CurrentStep);
-
-            if (CurrentStep >= MaxEpisodeSteps &&
-                simManager.CurrentEpisode == episode &&
-                simManager.CurrentState == SimState.Running)
-            {
-                simManager.CompleteSim();
-            }
         }
 
         public void SetSimSpeed(float speed)
